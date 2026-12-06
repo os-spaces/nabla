@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nabla">
+<title>Nabla</title>
+<style>svg{color:#111}@media (prefers-color-scheme:dark){svg{color:#f2f2f2}}</style>
+<!-- The nabla sign, drawn like the mark of Axiom (DotNaos/axiom, assets/logo): heavy, soft strokes
+     cut flat at the top and at the foot. The long stroke runs from the upper right to the foot;
+     the bar and the left stroke are cut where they pass under it. -->
+<mask id="under" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M46.80 11.00L58.00 11.00L37.60 53.00L26.40 53.00Z" fill="#000" stroke="#000" stroke-width="10.6" stroke-linejoin="round"/></mask>
+<g mask="url(#under)"><path d="M6.00 11.00L17.20 11.00L37.60 53.00L26.40 53.00Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/><path d="M6.00 11.00L58.00 11.00L55.28 16.60L8.72 16.60Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/></g>
+<path d="M46.80 11.00L58.00 11.00L37.60 53.00L26.40 53.00Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/>
+</svg>
