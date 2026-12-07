@@ -76,7 +76,7 @@ h1 { font-size: clamp(42px, 5.4vw, 76px); line-height: 1; font-weight: 600; lett
 .cmd-copy .icon-check, .cmd-copy.done .icon-copy { display: none; }
 .cmd-copy.done .icon-check { display: block; color: var(--ink); }
 .cmd.big { min-height: 56px; padding-left: 20px; background: var(--dock); }
-.cmd.big .cmd-text { font-size: 13.5px; white-space: normal; overflow-wrap: anywhere; }
+.cmd.big .cmd-text { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
 
 .lenses { display: flex; flex-wrap: wrap; gap: 14px 44px; padding: 0 0 34px; }
 .lens { display: flex; flex-direction: column; gap: 4px; opacity: .4; transition: opacity .3s; }
