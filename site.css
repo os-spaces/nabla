@@ -20,7 +20,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--ground); color-scheme: dark; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
-h1, h2, p, figure { margin: 0; }
+h1, h2, p { margin: 0; }
 ul, ol { margin: 0; padding: 0; list-style: none; }
 img { display: block; }
 a { color: inherit; text-decoration: none; }
@@ -29,42 +29,45 @@ code { font-family: var(--mono); font-size: .92em; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: var(--r); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 28px; }
-.wrap.wide { max-width: 1360px; }
-.section { padding: 130px 0 0; }
-.head { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
-.kicker { font-size: 14px; color: var(--mute); }
+.wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 28px; }
 h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.08; font-weight: 600; letter-spacing: -.03em; }
 .lead { font-size: 18px; color: var(--mute); }
-.lead code { color: var(--ink); }
 .note { font-size: 13px; color: var(--mute); }
 .icon { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .mark { flex-shrink: 0; }
 
-/* ---------------------------------------------------------------- hero */
-.hero { position: relative; }
-.hero-stick { position: relative; display: flex; min-height: min(860px, 100svh); overflow: hidden; }
-.hero-pics { position: absolute; inset: 0; transform-origin: 30% 70%; }
-.hero-pics img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
-.hero-pic { opacity: 0; transition: opacity .4s; }
-.hero-pic.on { opacity: 1; }
-.hero-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 58% at 16% 24%, rgba(0, 0, 0, .92) 0%, rgba(0, 0, 0, .7) 45%, rgba(0, 0, 0, 0) 100%); }
-.hero-fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .4) 0%, rgba(0, 0, 0, 0) 22%, rgba(0, 0, 0, 0) 80%, #000 100%); }
-.hero-inner { position: relative; display: flex; flex-direction: column; }
+/* ---------------------------------------------------------------- the scene
+   Held behind the page while the four beats scroll over it; site.js draws into the canvas and
+   follows the scroll position. The picture shows only where the scene cannot be drawn. */
+.stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: var(--ground); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; opacity: 0; }
+.flat .stage-still { opacity: .7; }
+.flat .stage canvas, .flat .controls, .flat .beat:not(.hero) { display: none; }
+.tags span { position: absolute; left: 0; top: 0; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r); background: rgba(0, 0, 0, .7); font-size: 13px; color: var(--ink); opacity: 0; white-space: nowrap; will-change: transform; }
 
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 28px; padding: 20px 0; }
+.top { position: absolute; z-index: 3; left: 0; right: 0; top: 0; }
+.top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 28px; padding-top: 16px; padding-bottom: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--mute); }
 .top nav { display: flex; flex-wrap: wrap; gap: 0 26px; font-size: 14px; }
 .top nav a { display: flex; align-items: center; min-height: 44px; color: var(--mute); }
 .top a:hover { color: var(--ink); }
 
-.hero-copy { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 22px; max-width: 700px; padding: 4vh 0 48px; }
-h1 { font-size: clamp(42px, 5.4vw, 76px); line-height: 1; font-weight: 600; letter-spacing: -.035em; }
-.hero-copy > p { max-width: 560px; font-size: 20px; line-height: 1.5; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.button { display: flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: var(--r); background: var(--ink); color: #000; font-weight: 600; }
-.button.quiet { background: rgba(0, 0, 0, .6); border: 1px solid var(--line); color: var(--ink); }
-.button.quiet:hover { border-color: var(--mute); }
+/* The beats let the pointer through to the scene; only what can be pressed takes it. */
+.beats { position: relative; z-index: 1; pointer-events: none; }
+.beats a, .beats button, .beats .cmd { pointer-events: auto; }
+.beat { display: flex; align-items: flex-end; min-height: 100vh; min-height: 100svh; padding: 0 0 9vh; }
+.beat h2 { max-width: 12ch; text-shadow: 0 0 24px #000, 0 0 6px #000; }
+.by-touch { display: none; }
+@media (hover: none) {
+  .by-mouse { display: none; }
+  .by-touch { display: inline; }
+}
+
+.hero { align-items: center; padding: 76px 0 0; }
+.hero-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 26px; max-width: 620px; }
+.hero .cmd-text { font-size: 12px; }
+h1 { max-width: 8.6em; font-size: clamp(40px, 5vw, 68px); line-height: 1; font-weight: 600; letter-spacing: -.035em; }
 
 /* a command to copy: the text scrolls sideways when it does not fit, the button stays */
 .cmd { display: flex; align-items: center; gap: 4px; max-width: 100%; min-height: 46px; padding: 0 4px 0 16px; border-radius: var(--r); background: rgba(12, 12, 14, .84); border: 1px solid var(--line); }
@@ -78,57 +81,30 @@ h1 { font-size: clamp(42px, 5.4vw, 76px); line-height: 1; font-weight: 600; lett
 .cmd.big { min-height: 56px; padding-left: 20px; background: var(--dock); }
 .cmd.big .cmd-text { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
 
-.lenses { display: flex; flex-wrap: wrap; gap: 14px 44px; padding: 0 0 34px; }
-.lens { display: flex; flex-direction: column; gap: 4px; opacity: .4; transition: opacity .3s; }
-.lens.on, .lens:hover { opacity: 1; }
-.lens strong { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; }
-.lens > span { font-size: 14px; color: var(--mute); }
-.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--hue); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.lenses { display: flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--r); background: rgba(12, 12, 14, .84); }
+.lens { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font-size: 14px; color: var(--mute); border-radius: var(--r); }
+.lens:hover { color: var(--ink); }
+.lens.on { color: var(--ink); background: var(--control); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hue); opacity: .45; }
+.lens.on .dot { opacity: 1; }
+.run { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--line); border-radius: var(--r); background: rgba(12, 12, 14, .84); color: var(--mute); }
+.run:hover { color: var(--ink); }
+.run .icon-play, .run.paused .icon-pause { display: none; }
+.run.paused .icon-play { display: block; }
 
-/* ---------------------------------------------------------------- statement */
-.statement { padding: 150px 0 130px; }
-.say { max-width: 1000px; font-size: clamp(26px, 3.3vw, 44px); line-height: 1.22; font-weight: 500; letter-spacing: -.02em; }
+/* ---------------------------------------------------------------- below the scene */
+main, footer { position: relative; z-index: 2; background: var(--ground); }
+.section { padding: 130px 0 0; }
+.head { display: flex; flex-direction: column; gap: 12px; }
 
-/* ---------------------------------------------------------------- workbench */
-.bench { position: relative; }
-.bench-stick { padding: 20px 0 0; }
-.bench-row { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 56px; }
-.bench-text { flex: 1 1 280px; max-width: 380px; display: flex; flex-direction: column; gap: 26px; }
-.bench h2 { font-size: clamp(30px, 3.4vw, 42px); }
-.bench-item { display: flex; gap: 12px; width: 100%; padding: 11px 0 11px 16px; border-left: 1px solid var(--line); opacity: .4; transition: opacity .3s, border-color .3s; }
-.bench-item.on { opacity: 1; border-left-color: var(--ink); }
-.bench-item:hover { opacity: 1; }
-.bench-item .icon { margin-top: 3px; }
-.bench-item > span { display: flex; flex-direction: column; gap: 2px; }
-.bench-item strong { font-weight: 600; }
-.bench-item span span { color: var(--mute); }
-.bench-stage { flex: 999 1 560px; min-width: 0; perspective: 1600px; }
-.bench-window { position: relative; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--line); border-radius: calc(var(--r) * 2); background: var(--dock); transform-origin: 50% 100%; }
-.bench-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; opacity: 0; transition: opacity .35s; }
-.bench-shot.on { opacity: 1; }
-
-/* ---------------------------------------------------------------- space */
-.mesh-row { display: flex; flex-wrap: wrap; gap: 28px 20px; margin-top: 44px; }
-.mesh-row figure { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.mesh-frame { aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: calc(var(--r) * 2); background: #000; }
-.mesh-frame img { width: 100%; height: 100%; object-fit: cover; }
-.mesh-slice { transform-origin: 30% 50%; }
-.mesh-volume { transform-origin: 62% 58%; }
-figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
-figcaption strong { font-size: 17px; font-weight: 600; }
-figcaption span { color: var(--mute); }
-
-/* ---------------------------------------------------------------- plan */
 .plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 36px 56px; }
-.plan-text { flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
-.rules { display: flex; flex-direction: column; gap: 14px; font-size: 16px; }
-.rules li { display: flex; align-items: center; gap: 10px; }
+.plan-row .head { flex: 1 1 340px; min-width: 0; }
 .plan-box { flex: 1 1 460px; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: calc(var(--r) * 2); background: var(--dock); }
 .box-head { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--mute); }
 .plan-lines { padding: 16px 18px; font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--mute); overflow-wrap: anywhere; }
 .plan-line b { font-weight: 400; color: var(--ink); }
 
-/* ---------------------------------------------------------------- roadmap */
 .road-list { margin-top: 40px; border-top: 1px solid var(--line); }
 .road-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: 56px; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .road-id { flex: 0 0 34px; font-family: var(--mono); font-size: 13px; color: var(--mute); }
@@ -139,50 +115,27 @@ figcaption span { color: var(--mute); }
 .next .state { color: var(--ink); }
 .active .state { background: var(--ink); border-color: var(--ink); color: #000; }
 
-/* ---------------------------------------------------------------- install */
-.install-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 36px 56px; }
-.install-row .head { flex: 1 1 280px; max-width: 320px; }
-.install-card { flex: 2 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.steps { border-top: 1px solid var(--line); counter-reset: step; }
-.steps li { position: relative; padding: 14px 4px 14px 34px; border-bottom: 1px solid var(--line); counter-increment: step; }
-.steps li::before { content: counter(step); position: absolute; left: 4px; top: 16px; font-family: var(--mono); font-size: 13px; color: var(--mute); }
-.steps li code, .install-card > p code { color: var(--ink); }
-.steps li { color: var(--mute); }
+.install { display: flex; flex-direction: column; gap: 16px; max-width: 860px; }
+.install h2 { margin-bottom: 20px; }
 
-/* ---------------------------------------------------------------- foot */
 footer.section { padding: 110px 0 48px; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; font-size: 14px; color: var(--mute); }
 .foot-note { flex: 1 1 260px; }
 .foot a { display: flex; align-items: center; min-height: 44px; }
 .foot a:hover { color: var(--ink); }
 
-/* ---------------------------------------------------------------- driven by scrolling
-   `scrub` is set on <html> in a window wide and high enough, unless the person asked for reduced
-   motion. Then the hero and the workbench are held in place while they play; site.js follows the
-   scroll position and sets what moves. Without it the page is the plain one above. */
-.scrub .hero { height: 460vh; }
-.scrub .hero-stick { position: sticky; top: 0; height: 100vh; min-height: 0; }
-.scrub .hero-pic { transition: none; }
-.scrub .hero-pic.on { opacity: 0; }
-.scrub .lens.on { opacity: 1; }
-.scrub .bench { height: 440vh; }
-.scrub .bench-stick { position: sticky; top: 0; display: flex; align-items: center; height: 100vh; padding: 0; }
-.scrub .bench-row { flex-wrap: nowrap; }
-.scrub .bench-text { flex: 0 0 360px; }
-.scrub .bench-stage { flex: 1 1 0; }
-
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
-@media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+/* Where the window does not fit beside the headline it stands under it (site.js, NARROW). */
+@media (max-width: 1239px), (max-aspect-ratio: 6/5) {
+  .hero { align-items: flex-start; padding-top: 96px; }
+  .hero-copy { gap: 20px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .wrap { padding: 0 20px; }
   .section { padding-top: 96px; }
-  .statement { padding: 96px 0 80px; }
   .top nav { gap: 0 18px; }
-  .hero-copy > p { font-size: 18px; }
   .road-name { flex-basis: 130px; }
-  .cmd-text { white-space: normal; overflow-wrap: anywhere; }
+  .cmd-text, .hero .cmd-text { white-space: normal; overflow-wrap: anywhere; }
 }

@@ -4,146 +4,85 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nabla – flow you can read, run and prove</title>
-<meta name="description" content="Nabla is a flow solver built from scratch after DLR TAU: planned in Axiom, written in C++20 and checked in Lean 4, with a workbench to build the scene, watch it run and take the equation apart.">
+<meta name="description" content="Nabla is a flow solver built from scratch after DLR TAU: planned in Axiom, written in C++20 and checked in Lean 4.">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
-<!-- Decided before the first paint, so the hero does not jump: the same test as in site.js. -->
-<script>if (innerWidth >= 900 && innerHeight >= 660 && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('scrub');</script>
-<script src="site.js" defer></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js" } }</script>
+<script type="module" src="site.js"></script>
 </head>
 <body>
 
 <!-- The mark and the icons, drawn once: icons on a grid of sixteen with one line weight (ui.axiom, Icon). -->
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
 <symbol id="mark" viewBox="0 0 64 64"><mask id="under" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M46.8 11L58 11L37.6 53L26.4 53Z" fill="#000" stroke="#000" stroke-width="10.6" stroke-linejoin="round"/></mask><g mask="url(#under)"><path d="M6 11L17.2 11L37.6 53L26.4 53Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/><path d="M6 11L58 11L55.28 16.6L8.72 16.6Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/></g><path d="M46.8 11L58 11L37.6 53L26.4 53Z" fill="currentColor" stroke="currentColor" stroke-width="5.6" stroke-linejoin="round"/></symbol>
-<symbol id="i-scene" viewBox="0 0 16 16"><path d="M8 1.5 14 5v6l-6 3.5L2 11V5z"/><path d="M2 5l6 3.5L14 5M8 8.5v6"/></symbol>
-<symbol id="i-debug" viewBox="0 0 16 16"><path d="M1.5 3h13v10h-13z"/><path d="M3.5 9.5c1.1-4 2.3-4 3.4 0s2.3 4 3.4 0c.6-2 1.4-2.6 2.2-1.6"/></symbol>
-<symbol id="i-model" viewBox="0 0 16 16"><path d="M1.5 9.2c1.6-3.9 6.8-4.6 13-1.2-5.2 1.9-10.3 2.6-13 1.2z"/></symbol>
-<symbol id="i-script" viewBox="0 0 16 16"><path d="M5.5 4 1.5 8l4 4M10.5 4l4 4-4 4M9 2.5l-2 11"/></symbol>
-<symbol id="i-cluster" viewBox="0 0 16 16"><path d="M2 2.5h12v3H2zM2 6.5h12v3H2zM2 10.5h12v3H2z"/><path d="M4 4h1.5M4 8h1.5M4 12h1.5"/></symbol>
 <symbol id="i-check" viewBox="0 0 16 16"><path d="M2.5 8.5 6 12l7.5-8"/></symbol>
 <symbol id="i-file" viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/></symbol>
 <symbol id="i-copy" viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><path d="M4.5 2.5v11l9-5.5z"/></symbol>
 </svg>
 
-<header class="hero">
-<div class="hero-stick">
-<div class="hero-pics">
-<img src="img/wing-solid.webp" alt="A half wing above a ground grid. The flow behind it is shown through four lenses in turn: vortices, streamlines, heat and shear." fetchpriority="high">
-<img class="hero-pic on" src="img/wing-water.webp" alt="">
-<img class="hero-pic" src="img/wing-air.webp" alt="">
-<img class="hero-pic" src="img/wing-fire.webp" alt="">
-<img class="hero-pic" src="img/wing-stress.webp" alt="">
+<!-- The scene: the workbench as an object in space, with a flow that is computed while you look
+     (site.js). Without WebGL 2 the picture below stands in for it. -->
+<div class="stage" aria-hidden="true">
+<img class="stage-still" src="img/wing-water.webp" alt="">
+<canvas id="scene"></canvas>
+<div class="tags"><span data-tag="mesh">Mesh</span><span data-tag="field">Field</span><span data-tag="vectors">Vectors</span></div>
 </div>
-<div class="hero-shade"></div>
-<div class="hero-fade"></div>
-<div class="wrap hero-inner">
+
 <div class="top">
+<div class="wrap top-row">
 <a class="brand" href="#top"><svg class="mark" width="16" height="16"><use href="#mark"/></svg>Nabla</a>
 <nav aria-label="Sections">
-<a href="#workbench">Workbench</a>
-<a href="#space">Space</a>
 <a href="#plan">Plan</a>
 <a href="#roadmap">Roadmap</a>
 <a href="#install">Install</a>
 </nav>
 </div>
-<div class="hero-copy" id="top">
+</div>
+
+<div class="beats" id="top">
+<header class="beat hero">
+<div class="wrap">
+<div class="hero-copy">
 <h1>Flow you can read, run and prove.</h1>
-<p>A flow solver with a workbench to build the scene, watch it run and take the equation apart.</p>
 <div class="cmd">
 <code class="cmd-text"><span class="cmd-prompt" aria-hidden="true">$</span>curl -fsSL https://os-spaces.github.io/install.sh | bash -s DotNaos/nabla</code>
 <button class="cmd-copy" type="button" aria-label="Copy the install command" data-copy="curl -fsSL https://os-spaces.github.io/install.sh | bash -s DotNaos/nabla"><svg class="icon icon-copy" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></button>
 </div>
-<div class="actions">
-<a class="button" href="#plan">Read the plan</a>
-<a class="button quiet" href="#roadmap">See the roadmap</a>
-</div>
-</div>
+<div class="controls">
 <ul class="lenses" aria-label="Lenses">
-<li><button class="lens on" type="button" style="--hue: var(--cyan)"><strong><span class="dot"></span>Water</strong><span>Vortices peeling off the wing</span></button></li>
-<li><button class="lens" type="button" style="--hue: var(--mint)"><strong><span class="dot"></span>Air</strong><span>Streamlines wrapping into the wake</span></button></li>
-<li><button class="lens" type="button" style="--hue: var(--orange)"><strong><span class="dot"></span>Fire</strong><span>Heat carried off a hot wing</span></button></li>
-<li><button class="lens" type="button" style="--hue: var(--pink)"><strong><span class="dot"></span>Stress</strong><span>Shear where the flow meets the surface</span></button></li>
+<li><button class="lens on" type="button" aria-pressed="true" style="--hue: var(--cyan)"><span class="dot"></span>Water</button></li>
+<li><button class="lens" type="button" aria-pressed="false" style="--hue: var(--mint)"><span class="dot"></span>Air</button></li>
+<li><button class="lens" type="button" aria-pressed="false" style="--hue: var(--orange)"><span class="dot"></span>Fire</button></li>
+<li><button class="lens" type="button" aria-pressed="false" style="--hue: var(--pink)"><span class="dot"></span>Stress</button></li>
 </ul>
+<button class="run" type="button" aria-label="Pause the flow"><svg class="icon icon-pause" width="14" height="14" aria-hidden="true"><use href="#i-pause"/></svg><svg class="icon icon-play" width="14" height="14" aria-hidden="true"><use href="#i-play"/></svg></button>
+</div>
 </div>
 </div>
 </header>
+<section class="beat">
+<div class="wrap"><h2><span class="by-mouse">Drag the plate.</span><span class="by-touch">Tap to move the plate.</span></h2></div>
+</section>
+<section class="beat">
+<div class="wrap"><h2>Take it apart.</h2></div>
+</section>
+<section class="beat">
+<div class="wrap"><h2>Speed as a surface.</h2></div>
+</section>
+</div>
 
 <main>
-<section class="statement">
-<div class="wrap">
-<p class="say">Nabla is a flow solver built from scratch after DLR TAU. It is planned in Axiom, written in C++20 and checked in Lean 4, and it comes with a workbench to build the scene, watch it run and take the equation apart.</p>
-</div>
-</section>
-
-<section id="workbench" class="bench">
-<div class="bench-stick">
-<div class="wrap wide bench-row">
-<div class="bench-text">
-<div class="head">
-<p class="kicker">Workbench</p>
-<h2>One workbench, five workspaces.</h2>
-</div>
-<ul class="bench-list">
-<li><button class="bench-item on" type="button"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-scene"/></svg><span><strong>Scene</strong><span>Bodies, flow and time in one viewport.</span></span></button></li>
-<li><button class="bench-item" type="button"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-debug"/></svg><span><strong>Debug</strong><span>Vectors, mesh and what each equation leaves over.</span></span></button></li>
-<li><button class="bench-item" type="button"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-model"/></svg><span><strong>Model</strong><span>Import a body or generate one, and drag it through the flow.</span></span></button></li>
-<li><button class="bench-item" type="button"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-script"/></svg><span><strong>Script</strong><span>The plan in Axiom, runs in Python.</span></span></button></li>
-<li><button class="bench-item" type="button"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-cluster"/></svg><span><strong>Cluster</strong><span>Jobs on your cluster, with their progress.</span></span></button></li>
-</ul>
-<p class="note">The workbench is a design. It is not built yet.</p>
-</div>
-<div class="bench-stage">
-<div class="bench-window">
-<img class="bench-shot on" src="img/shot-scene.webp" alt="The scene workspace: a wing in its flow, with outliner, properties and timeline" decoding="async">
-<img class="bench-shot" src="img/shot-debug.webp" alt="The debug workspace: four viewports on one instant, a probe and residuals" decoding="async">
-<img class="bench-shot" src="img/shot-model.webp" alt="The model workspace: a library of files and generators, and a wing being moved" decoding="async">
-<img class="bench-shot" src="img/shot-script.webp" alt="The script workspace: an Axiom plan and a Python script side by side" decoding="async">
-<img class="bench-shot" src="img/shot-cluster.webp" alt="The cluster workspace: Slurm jobs with progress and node load" decoding="async">
-</div>
-</div>
-</div>
-</div>
-</section>
-
-<section id="space" class="section">
-<div class="wrap">
-<div class="head rise">
-<p class="kicker">Space</p>
-<h2>In the plane and in space.</h2>
-<p class="lead">The same core runs a slice or a whole wing. Meshes and vectors are drawn as lines, so they stay sharp however far you zoom in.</p>
-</div>
-<div class="mesh-row">
-<figure>
-<div class="mesh-frame"><img class="mesh-slice" src="img/mesh-slice.svg" alt="O-mesh around a NACA 0012 profile" loading="lazy" decoding="async"></div>
-<figcaption><strong>11 200 cells</strong><span>O-mesh around a NACA 0012</span></figcaption>
-</figure>
-<figure>
-<div class="mesh-frame"><img class="mesh-volume" src="img/mesh-volume.svg" alt="The same mesh swept along a half wing" loading="lazy" decoding="async"></div>
-<figcaption><strong>336 000 cells</strong><span>The same mesh swept along a half wing</span></figcaption>
-</figure>
-</div>
-</div>
-</section>
-
 <section id="plan" class="section">
 <div class="wrap plan-row">
-<div class="plan-text">
-<div class="head rise">
-<p class="kicker">Plan</p>
+<div class="head">
 <h2>A contract before the code.</h2>
-<p class="lead">The solver and its workbench are described in Axiom: the parts, what each one takes and returns, and the rules they are built under. The plan is a file in the repository.</p>
-</div>
-<ul class="rules">
-<li><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>No sorry, no admit, no new axiom</li>
-<li><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>No later stage before the earlier one is green</li>
-<li><svg class="icon" width="15" height="15" aria-hidden="true"><use href="#i-check"/></svg>Commit, inputs and script with every number</li>
-</ul>
+<p class="lead">Planned in Axiom, written in C++20, checked in Lean 4.</p>
 </div>
 <div class="plan-box">
 <div class="box-head"><svg class="icon" width="13" height="13" aria-hidden="true"><use href="#i-file"/></svg>nabla.axiom</div>
@@ -162,11 +101,7 @@
 
 <section id="roadmap" class="section">
 <div class="wrap">
-<div class="head rise">
-<p class="kicker">Roadmap</p>
 <h2>Six stages, one gate.</h2>
-<p class="lead">A stage is a state of the solver. The next one starts when this one is green.</p>
-</div>
 <ol class="road-list">
 <li class="road-row active"><span class="road-id">M1</span><span class="road-name">Staggered</span><span class="road-line">2D incompressible flow on a staggered grid</span><span class="state">active</span></li>
 <li class="road-row next"><span class="road-id">M2</span><span class="road-name">Line</span><span class="road-line">1D finite-volume core, second order</span><span class="state">next</span></li>
@@ -179,23 +114,13 @@
 </section>
 
 <section id="install" class="section">
-<div class="wrap install-row">
-<div class="head rise">
-<p class="kicker">Install</p>
+<div class="wrap">
+<div class="install">
 <h2>One line in your terminal.</h2>
-<p class="lead">It installs the solver as it stands today, two-dimensional incompressible flow, as the command <code>nabla</code>, with five example cases.</p>
-</div>
-<div class="install-card">
 <div class="cmd big">
 <code class="cmd-text"><span class="cmd-prompt" aria-hidden="true">$</span>curl -fsSL https://os-spaces.github.io/install.sh | bash -s DotNaos/nabla</code>
 <button class="cmd-copy" type="button" aria-label="Copy the install command" data-copy="curl -fsSL https://os-spaces.github.io/install.sh | bash -s DotNaos/nabla"><svg class="icon icon-copy" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></button>
 </div>
-<ol class="steps">
-<li>Reads <code>get.sh</code> of the repository with your own GitHub sign-in.</li>
-<li>Builds the solver from that commit with CMake and your C++ compiler.</li>
-<li>Puts <code>nabla</code> in <code>~/.local/bin</code> and the cases in <code>~/.local/share/nabla</code>.</li>
-</ol>
-<p>Then run a case, here the vortex street behind an inclined plate:</p>
 <div class="cmd">
 <code class="cmd-text"><span class="cmd-prompt" aria-hidden="true">$</span>nabla --case ~/.local/share/nabla/cases/karman.case --out runs/karman</code>
 <button class="cmd-copy" type="button" aria-label="Copy the run command" data-copy="nabla --case ~/.local/share/nabla/cases/karman.case --out runs/karman"><svg class="icon icon-copy" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><svg class="icon icon-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></button>
@@ -209,8 +134,7 @@
 <footer class="section">
 <div class="wrap foot">
 <span class="brand"><svg class="mark" width="14" height="14" aria-hidden="true"><use href="#mark"/></svg>Nabla</span>
-<span class="foot-note">Flow pictures are from a small stand-in run, not Nabla output.</span>
-<span>Axiom · C++20 · Lean 4</span>
+<span class="foot-note">The flow above is computed in your browser by a small stand-in, not by Nabla. The workbench is a design.</span>
 <a href="https://github.com/DotNaos/nabla">DotNaos/nabla</a>
 </div>
 </footer>
