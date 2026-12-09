@@ -49,7 +49,7 @@ all('.cmd-copy').forEach((button) => button.addEventListener('click', async () =
 }));
 
 // ---------------------------------------------------------------- the flow
-const NX = 384, NY = 192, DYE_X = 1024, DYE_Y = 512, ITERATIONS = 26, STEP = 1 / 60;
+const NX = 384, NY = 192, DYE_X = 1024, DYE_Y = 512, STEP = 1 / 60;
 const INFLOW = 70; // cells per second
 const ANGLE = 0.6, HALF = 0.13, RADIUS = 0.018; // the plate, in channel heights
 
@@ -136,7 +136,7 @@ void main() {
   vec2 d = (vUv - uAt) * DOM;
   v += uPush * exp(-dot(d, d) / 0.0016);
   gl_FragColor = vec4(bound(v, vUv), 0.0, 1.0);
-}`, { uVel: { value: null }, uCurl: { value: null }, uDt: { value: STEP }, uKeep: { value: 3 }, uAt: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() } });
+}`, { uVel: { value: null }, uCurl: { value: null }, uDt: { value: STEP }, uKeep: { value: 0.8 }, uAt: { value: new THREE.Vector2() }, uPush: { value: new THREE.Vector2() } });
 
 const divergencePass = simPass(/* glsl */ `
 uniform sampler2D uVel;
@@ -175,24 +175,38 @@ void main() {
   gl_FragColor = vec4(bound(v, vUv), 0.0, 1.0);
 }`, { uP: { value: null }, uVel: { value: null } });
 
-// What the lenses show is carried with the flow: broad bands (water), thin lines (air), and heat
-// that the plate gives off (fire).
+// What the lenses show is carried with the flow: broad streaks (under water's vorticity), thin
+// lines (air), and heat that the plate gives off (fire).
+const STREAKS = /* glsl */ `
+vec2 streaks(float y) {
+  return vec2(smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(y * 6.2832 * 7.0)), pow(0.5 + 0.5 * sin(y * 6.2832 * 34.0), 3.0));
+}`;
 const advectDye = simPass(/* glsl */ `
 uniform sampler2D uVel;
 uniform sampler2D uDye;
 uniform float uDt;
+${STREAKS}
 void main() {
   vec2 from = vUv - uDt * texture2D(uVel, vUv).xy * uTexel;
   vec4 d = texture2D(uDye, from) * vec4(1.0, 1.0, 0.9955, 1.0);
-  if (vUv.x < 0.012) {
-    d.r = smoothstep(0.35, 0.65, 0.5 + 0.5 * sin(vUv.y * 6.2832 * 7.0));
-    d.g = pow(0.5 + 0.5 * sin(vUv.y * 6.2832 * 34.0), 3.0);
-  }
+  if (vUv.x < 0.012) d.rg = streaks(vUv.y);
   float sd = sdBody(vUv);
   d.b = min(d.b + exp(-max(sd, 0.0) * 90.0) * 14.0 * uDt, 1.3);
   if (sd < 0.0) d = vec4(0.0);
   gl_FragColor = d;
 }`, { uVel: { value: null }, uDye: { value: null }, uDt: { value: STEP } });
+
+// Where the flow starts: the channel blows from end to end and the streaks already cross it, so
+// only the wake of the plate has to grow before the first picture.
+const startVel = simPass(/* glsl */ `
+void main() {
+  gl_FragColor = vec4(bound(vec2(INFLOW, 0.0), vUv), 0.0, 1.0);
+}`);
+const startDye = simPass(/* glsl */ `
+${STREAKS}
+void main() {
+  gl_FragColor = sdBody(vUv) < 0.0 ? vec4(0.0) : vec4(streaks(vUv.y), 0.0, 1.0);
+}`);
 
 // ---------------------------------------------------------------- how a lens colours the flow
 const LENS = /* glsl */ `
@@ -218,7 +232,8 @@ vec3 lens(vec2 uv) {
   float speed = length(texture2D(uVel, uv).xy) / INFLOW;
   float w = spin(uv);
   vec3 c = vec3(0.012, 0.014, 0.018);
-  c += uLens.x * ramp(vec3(0.133, 0.89, 0.949), d.r * 0.8 + min(w, 1.0) * 0.18);
+  // water shows vorticity: the shear layers and the vortices they roll up into, over dim streaks
+  c += uLens.x * ramp(vec3(0.133, 0.89, 0.949), d.r * 0.44 + min(w * 1.2, 1.0) * 0.7);
   c += uLens.y * ramp(vec3(0.243, 0.949, 0.647), d.g * 1.25 + max(speed - 1.05, 0.0) * 0.5);
   c += uLens.z * flame(d.b);
   c += uLens.w * ramp(vec3(1.0, 0.31, 0.56), w * 1.15);
@@ -256,6 +271,7 @@ void main() {
 }`, /* glsl */ `
 ${LENS}
 uniform float uRelief;
+uniform float uApart;
 float height(vec2 uv) { return mix(1.0, length(texture2D(uVel, uv).xy) / INFLOW, smoothstep(1.0, 0.9, uv.x)); }
 void main() {
   vec3 c = lens(vUv);
@@ -271,8 +287,10 @@ void main() {
     float iso = 1.0 - smoothstep(0.0, fwidth(h) * 1.4, abs(fract(h) - 0.5));
     c = mix(c, c * light + vec3(0.05) + iso * 0.16, uRelief);
   }
-  gl_FragColor = vec4(c, 1.0);
-}`, { uVel: shared.uVel, uDye: shared.uDye, uLens: shared.uLens, uRelief: { value: 0 } });
+  // apart, the dark of the field is glass: the mesh behind it shows between the bands
+  float body = clamp(max(c.r, max(c.g, c.b)) * 3.0, 0.0, 1.0);
+  gl_FragColor = vec4(c, mix(1.0, 0.06 + 0.94 * body, uApart));
+}`, { uVel: shared.uVel, uDye: shared.uDye, uLens: shared.uLens, uRelief: { value: 0 }, uApart: { value: 0 } }, { transparent: true });
 
 // The mesh of the first stage: a uniform grid, the cells the plate covers are flagged.
 const meshMaterial = layer(FLAT, /* glsl */ `
@@ -467,7 +485,10 @@ function start() {
     renderer.setRenderTarget(to);
     renderer.render(simScene, simCamera);
   };
+  run(startVel, vel.read);
+  run(startDye, dye.read);
   const push = { at: new THREE.Vector2(), by: new THREE.Vector2() };
+  let iterations = 26;
   function step() {
     advectVel.uniforms.uVel.value = vel.read.texture;
     run(advectVel, vel.write);
@@ -484,7 +505,7 @@ function start() {
     divergencePass.uniforms.uVel.value = vel.read.texture;
     run(divergencePass, divergence);
     pressurePass.uniforms.uDiv.value = divergence.texture;
-    for (let i = 0; i < ITERATIONS; i += 1) {
+    for (let i = 0; i < iterations; i += 1) {
       pressurePass.uniforms.uP.value = pressure.read.texture;
       pressurePass.uniforms.uScale.value = i === 0 ? 0.8 : 1;
       run(pressurePass, pressure.write);
@@ -617,16 +638,16 @@ void main() {
   // fit: how many units the window is wide; fx, fy: where the object sits, as a share of the view;
   // ox, oy: a shift in units; rx, ry: its turn; apart: the layers; relief: speed as a surface.
   const WIDE = [
-    { fit: 39, fx: 0.235, fy: -0.02, ox: 0, oy: 0, rx: 0.06, ry: -0.5, apart: 0, relief: 0 },
-    { fit: 16.2, fx: 0, fy: 0, ox: -VIEW.x, oy: -VIEW.y, rx: 0, ry: 0, apart: 0, relief: 0 },
-    { fit: 36, fx: 0.04, fy: 0.03, ox: 0, oy: 0, rx: 0.2, ry: -0.62, apart: 1, relief: 0 },
+    { fit: 41, fx: 0.23, fy: -0.02, ox: 0, oy: 0, rx: 0.06, ry: -0.5, apart: 0, relief: 0 },
+    { fit: 18.9, fx: 0, fy: 0.08, ox: 0, oy: 0, rx: 0, ry: 0, apart: 0, relief: 0 },
+    { fit: 30, fx: 0.04, fy: 0.03, ox: 0, oy: 0, rx: 0.2, ry: -0.62, apart: 1, relief: 0 },
     { fit: 25, fx: 0.03, fy: 0.02, ox: 0, oy: 0, rx: -0.98, ry: -0.42, apart: 0, relief: 1 },
   ];
   const NARROW = [
     { fit: 21.5, fx: 0, fy: -0.21, ox: 0, oy: 0, rx: 0.04, ry: -0.3, apart: 0, relief: 0 },
-    { fit: 15.6, fx: 0, fy: -0.02, ox: -VIEW.x, oy: -VIEW.y, rx: 0, ry: 0, apart: 0, relief: 0 },
-    { fit: 28, fx: 0, fy: 0.02, ox: 0, oy: 0, rx: 0.2, ry: -0.6, apart: 1, relief: 0 },
-    { fit: 22, fx: 0, fy: -0.02, ox: 0, oy: 0, rx: -0.95, ry: -0.3, apart: 0, relief: 1 },
+    { fit: 15.6, fx: 0, fy: -0.05, ox: -VIEW.x, oy: -VIEW.y, rx: 0, ry: 0, apart: 0, relief: 0 },
+    { fit: 23.5, fx: 0.03, fy: -0.05, ox: 0, oy: 0, rx: 0.2, ry: -0.6, apart: 1, relief: 0 },
+    { fit: 19.5, fx: 0, fy: -0.07, ox: 0, oy: 0, rx: -0.95, ry: -0.3, apart: 0, relief: 1 },
   ];
   const ease = (t) => t * t * (3 - 2 * t);
   const state = {};
@@ -643,7 +664,7 @@ void main() {
   // ---- the pointer: it pushes the flow, and pressed it carries the plate
   const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
   const aim = new THREE.Vector2(0.24, 0.5), at = new THREE.Vector2(0.24, 0.5), last = new THREE.Vector2();
-  let held = false, lastHit = null, tiltX = 0, tiltY = 0;
+  let held = false, lastHit = null, tiltX = 0, tiltY = 0, tap = null;
   const pressable = (node) => node instanceof Element && node.closest('a, button, .cmd, main, footer');
   function hit(event) {
     const r = canvas.getBoundingClientRect();
@@ -657,6 +678,11 @@ void main() {
     if (pressable(event.target) || !visible) return;
     const uv = hit(event);
     if (!uv) return;
+    // a finger also scrolls the page: it moves the plate only when it comes up where it went down
+    if (event.pointerType === 'touch') {
+      tap = { uv: uv.clone(), x: event.clientX, y: event.clientY };
+      return;
+    }
     held = true;
     place(uv);
     if (event.pointerType === 'mouse') event.preventDefault();
@@ -674,9 +700,15 @@ void main() {
     }
     lastHit = uv ? uv.clone() : null;
   });
-  const release = () => { held = false; };
-  window.addEventListener('pointerup', release);
-  window.addEventListener('pointercancel', release);
+  window.addEventListener('pointerup', (event) => {
+    if (tap && Math.hypot(event.clientX - tap.x, event.clientY - tap.y) < 12) place(tap.uv);
+    tap = null;
+    held = false;
+  });
+  window.addEventListener('pointercancel', () => {
+    tap = null;
+    held = false;
+  });
 
   // ---- lenses and the run button
   const lensButtons = all('.lens'), runButton = one('.run');
@@ -704,12 +736,21 @@ void main() {
   showRun();
 
   // ---- size
+  // Three levels of quality; a device that cannot keep up is moved down one (see the frame).
+  const LEVELS = [{ ratio: 2, sweeps: 26 }, { ratio: 1.25, sweeps: 22 }, { ratio: 1, sweeps: 14 }];
+  let level = 0;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    iterations = LEVELS[level].sweeps;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LEVELS[level].ratio));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    // the second beat: the whole window, nine units high, in the view above the headline; on an
+    // upright screen the viewport alone, as wide as the screen
+    const whole = { fit: Math.max(18.9, 11.8 * camera.aspect), fx: 0, fy: 0.08, ox: 0, oy: 0 };
+    Object.assign(WIDE[1], whole);
+    Object.assign(NARROW[1], camera.aspect > 1 ? whole : { fit: 15.6, fx: 0, fy: -0.05, ox: -VIEW.x, oy: -VIEW.y });
   }
   window.addEventListener('resize', resize);
   resize();
@@ -717,10 +758,11 @@ void main() {
   // ---- a frame
   const beats = one('.beats');
   const corner = new THREE.Vector3();
-  let visible = true, shown = 0, before = performance.now(), owed = 0, warm = 420, clock = 0;
+  let visible = true, shown = 0, before = performance.now(), owed = 0, warm = 420, clock = 0, seen = 0, slow = 0;
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   function frame(now) {
-    const dt = Math.max(0, Math.min(0.05, (now - before) / 1000));
+    const took = (now - before) / 1000;
+    const dt = Math.max(0, Math.min(0.05, took));
     before = now;
     const vh = window.innerHeight;
     visible = window.scrollY < beats.offsetHeight && !document.hidden;
@@ -733,8 +775,13 @@ void main() {
     shared.uBodyVel.value.set((at.x - last.x) * NX, (at.y - last.y) * NY).divideScalar(Math.max(dt, 0.008)).clampLength(0, 260);
     let steps = 0;
     if (warm > 0) {
-      steps = still.matches ? warm : Math.min(warm, 6);
+      // before the first picture the flow runs ahead unseen, so a wake is there when it shows
+      steps = Math.min(warm, 28);
       warm -= steps;
+      for (let i = 0; i < steps; i += 1) step();
+      if (warm > 0) return;
+      steps = 0;
+      page.classList.add('ready');
     } else if (running || held) {
       owed = Math.min(owed + dt, STEP * 2);
       while (owed >= STEP) {
@@ -744,6 +791,21 @@ void main() {
       clock += dt;
     }
     for (let i = 0; i < steps; i += 1) step();
+
+    // ninety frames are counted; if most of them took longer than a fortieth of a second, the
+    // scene is drawn with fewer pixels and the pressure with fewer sweeps
+    if (level < LEVELS.length - 1 && took < 0.25) {
+      seen += 1;
+      if (took > 1 / 40) slow += 1;
+      if (seen === 90) {
+        if (slow > 60) {
+          level += 1;
+          resize();
+        }
+        seen = 0;
+        slow = 0;
+      }
+    }
 
     // where the scroll position has the scene
     const goal = Math.min(3, Math.max(0, window.scrollY / vh));
@@ -763,6 +825,7 @@ void main() {
     meshMaterial.uniforms.uShow.value = s.apart;
     vectorMaterial.uniforms.uShow.value = s.apart;
     fieldMaterial.uniforms.uRelief.value = s.relief;
+    fieldMaterial.uniforms.uApart.value = s.apart;
     chromeMaterial.opacity = 1 - s.apart * 0.25;
     plate.position.set(VIEW.x + (at.x - 0.5) * VIEW.w, VIEW.y + (at.y - 0.5) * VIEW.h, field.position.z);
     plate.scale.z = 0.16 + s.relief * 1.5;
